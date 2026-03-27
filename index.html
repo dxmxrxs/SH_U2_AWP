@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presencia Digital</title>
+
+<!-- PWA -->
+<link rel="icon" href="icons/icon1.png" type="image/png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2c3e50">
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+body{font-family:Arial;background:#f4f6f9;margin:0;}
+header{background:#2c3e50;color:#fff;padding:15px;text-align:center;}
+.container{padding:15px;max-width:1000px;margin:auto;}
+input,select,button{padding:10px;margin:5px;border-radius:8px;border:none;}
+button{cursor:pointer;}
+.card{background:#fff;padding:15px;margin:10px 0;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,0.1);}
+.ok{background:#2ecc71;color:#fff;}
+.no{background:#e74c3c;color:#fff;}
+.just{background:#f1c40f;}
+#login{display:flex;justify-content:center;align-items:center;height:100vh;}
+.login-box{background:#fff;padding:25px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.2);width:90%;max-width:350px;text-align:center;}
+#status{font-weight:bold;margin-bottom:10px;}
+@media(max-width:600px){input,select,button{width:100%;margin:5px 0;}}
+
+/* 🔥 LOADER */
+#loader{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#2c3e50;
+display:flex;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+color:white;
+z-index:9999;
+}
+.spinner{
+border:5px solid #ccc;
+border-top:5px solid #2ecc71;
+border-radius:50%;
+width:50px;
+height:50px;
+animation:spin 1s linear infinite;
+margin-bottom:10px;
+}
+@keyframes spin{
+0%{transform:rotate(0);}
+100%{transform:rotate(360deg);}
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔥 LOADER -->
+<div id="loader">
+<div class="spinner"></div>
+Cargando sistema...
+</div>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="login-box">
+    <h3>🔐 Iniciar Sesión</h3>
+    <!-- Usuario y contraseña predeterminados -->
+    <input type="text" id="usuario" placeholder="Usuario" value="admin">
+    <input type="password" id="password" placeholder="Contraseña" value="1234">
+    <BR></BR>
+    <button onclick="login()">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<header>
+<h2>📋 Presencia Digital</h2>
+<div id="userInfo"></div>
+<button onclick="logout()">Cerrar sesión</button>
+</header>
+
+<div class="container">
+
+<div id="status"></div>
+
+<select id="grupo" onchange="cargarLista()">
+<option value="A">IDGS A</option>
+<option value="B">IDGS B</option>
+</select>
+
+<input type="text" id="buscar" placeholder="Buscar alumno..." onkeyup="buscarAlumno()">
+
+<input type="text" id="nuevoAlumno" placeholder="Nuevo alumno">
+<button onclick="agregarAlumno()">➕ Agregar</button>
+
+<div id="lista"></div>
+
+</div>
+</div>
+
+<script>
+
+/* ELEMENTOS */
+const loginDiv = document.getElementById("login");
+const appDiv = document.getElementById("app");
+const userInfo = document.getElementById("userInfo");
+const lista = document.getElementById("lista");
+const grupo = document.getElementById("grupo");
+const loader = document.getElementById("loader");
+
+/* DATOS */
+let usuarios = JSON.parse(localStorage.getItem("usuarios")) || {};
+let asistencias = JSON.parse(localStorage.getItem("asistencias")) || {};
+
+/* USUARIO DEFAULT */
+if(Object.keys(usuarios).length === 0){
+    usuarios["admin"] = "1234";
+    localStorage.setItem("usuarios", JSON.stringify(usuarios));
+}
+
+let grupos = {
+    A:[
+        "Juan","Maria","Pedro","Luis","Ana",
+        "Sofia","Diego","Valeria","Miguel","Carla",
+        "Fernando","Gabriela","Andres","Isabella","Ricardo",
+        "Camila","Jorge","Daniela","Roberto","Paula"
+    ],
+    B:[
+        "Carlos","Lucia","Eduardo","Monica","Victor",
+        "Patricia","Alejandro","Carolina","Hector","Marcela",
+        "Sebastian","Natalia","Ramon","Tatiana","Alfredo",
+        "Claudia","Javier","Lorena","Francisco","Adriana"
+    ]
+};
+/* LOADER */
+function mostrarLoader(){
+    if(loader) loader.style.display="flex";
+}
+function ocultarLoader(){
+    if(loader){
+        setTimeout(()=>{ loader.style.display="none"; },800);
+    }
+}
+
+/* LOGIN */
+function login(){
+    const user = usuario.value.trim();
+    const pass = password.value.trim();
+
+    if(!usuarios[user]){
+        Swal.fire('Error','Usuario no existe','error');
+        return;
+    }
+
+    if(usuarios[user] !== pass){
+        Swal.fire('Error','Contraseña incorrecta','error');
+        return;
+    }
+
+    localStorage.setItem("usuarioActivo", user);
+    iniciarApp();
+}
+
+/* REGISTRAR */
+function registrar(){
+    const user = usuario.value.trim();
+    const pass = password.value.trim();
+
+    if(!user || !pass){
+        Swal.fire('Error','Completa campos','error');
+        return;
+    }
+
+    if(usuarios[user]){
+        Swal.fire('Error','Usuario existe','error');
+        return;
+    }
+
+    usuarios[user]=pass;
+    localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    Swal.fire('Registrado','','success');
+}
+
+/* LOGOUT */
+function logout(){
+    localStorage.removeItem("usuarioActivo");
+    location.reload();
+}
+
+/* INICIAR APP */
+function iniciarApp(){
+    const user = localStorage.getItem("usuarioActivo");
+
+    if(user){
+        loginDiv.style.display="none";
+        appDiv.style.display="block";
+        userInfo.innerText="👤 "+user;
+
+        cargarLista();
+        updateStatus();
+    }
+}
+
+/* AGREGAR ALUMNO */
+function agregarAlumno(){
+    const nombre = nuevoAlumno.value.trim();
+    if(!nombre){ Swal.fire('Error','Escribe un nombre','error'); return; }
+
+    const g = grupo.value;
+    grupos[g].push(nombre);
+    nuevoAlumno.value = "";
+    localStorage.setItem("grupos", JSON.stringify(grupos));
+    cargarLista();
+}
+
+/* ELIMINAR ALUMNO */
+function eliminarAlumno(nombre){
+    const g = grupo.value;
+    grupos[g] = grupos[g].filter(n => n !== nombre);
+    delete asistencias[nombre];
+    localStorage.setItem("grupos", JSON.stringify(grupos));
+    localStorage.setItem("asistencias", JSON.stringify(asistencias));
+    cargarLista();
+}
+
+/* EDITAR ALUMNO */
+function editarAlumno(nombre){
+    Swal.fire({
+        title: 'Editar Alumno',
+        input: 'text',
+        inputLabel: 'Nuevo nombre',
+        inputValue: nombre,
+        showCancelButton: true,
+        confirmButtonText: 'Guardar',
+        cancelButtonText: 'Cancelar'
+    }).then((result)=>{
+        if(result.isConfirmed){
+            const nuevoNombre = result.value.trim();
+            if(!nuevoNombre){
+                Swal.fire('Error','El nombre no puede estar vacío','error');
+                return;
+            }
+            const g = grupo.value;
+            const idx = grupos[g].indexOf(nombre);
+            grupos[g][idx] = nuevoNombre;
+
+            if(asistencias[nombre]){
+                asistencias[nuevoNombre] = {...asistencias[nombre]};
+                delete asistencias[nombre];
+            }
+
+            localStorage.setItem("grupos", JSON.stringify(grupos));
+            localStorage.setItem("asistencias", JSON.stringify(asistencias));
+            cargarLista();
+        }
+    });
+}
+
+/* REGISTRAR ASISTENCIA */
+function reg(nombre,estado){
+    if(!asistencias[nombre]){
+        asistencias[nombre]={asistio:0,falto:0,justificada:0};
+    }
+    asistencias[nombre][estado]++;
+    localStorage.setItem("asistencias", JSON.stringify(asistencias));
+    cargarLista();
+}
+
+/* OBTENER CONTEO */
+function obtenerConteo(nombre){
+    const a=asistencias[nombre]?.asistio||0;
+    const f=asistencias[nombre]?.falto||0;
+    const j=asistencias[nombre]?.justificada||0;
+    return `✅ ${a} | ❌ ${f} | 🟡 ${j}`;
+}
+
+/* CARGAR LISTA */
+function cargarLista(){
+    lista.innerHTML="";
+    const g=grupo.value;
+
+    grupos[g].forEach((n)=>{
+        lista.innerHTML+=`
+        <div class='card'>
+        <b>${n}</b><br>
+        📊 ${obtenerConteo(n)}<br><br>
+
+        <button class='ok' onclick="reg('${n}','asistio')">✔️</button>
+        <button class='no' onclick="reg('${n}','falto')">❌</button>
+        <button class='just' onclick="reg('${n}','justificada')">🟡</button>
+        <br><br>
+        <button style="background:#3498db;color:#fff;" onclick="editarAlumno('${n}')">✏️ Editar</button>
+        <button style="background:#e74c3c;color:#fff;" onclick="eliminarAlumno('${n}')">🗑️ Eliminar</button>
+        </div>`;
+    });
+}
+
+/* BUSCAR ALUMNO */
+function buscarAlumno(){
+    const t=buscar.value.toLowerCase();
+    const g=grupo.value;
+
+    lista.innerHTML="";
+
+    grupos[g].filter(n=>n.toLowerCase().includes(t))
+    .forEach((n)=>{
+        lista.innerHTML+=`
+        <div class='card'>
+        <b>${n}</b><br>
+        📊 ${obtenerConteo(n)}<br><br>
+
+        <button class='ok' onclick="reg('${n}','asistio')">✔️</button>
+        <button class='no' onclick="reg('${n}','falto')">❌</button>
+        <button class='just' onclick="reg('${n}','justificada')">🟡</button>
+        <br><br>
+        <button style="background:#3498db;color:#fff;" onclick="editarAlumno('${n}')">✏️ Editar</button>
+        <button style="background:#e74c3c;color:#fff;" onclick="eliminarAlumno('${n}')">🗑️ Eliminar</button>
+        </div>`;
+    });
+}
+
+/* ESTADO INTERNET */
+function updateStatus(){
+    const status = document.getElementById('status');
+    if(status){
+        status.innerText = navigator.onLine ? "🟢 En línea" : "🔴 Sin conexión (modo offline)";
+    }
+}
+
+window.addEventListener('online', ()=>{
+    mostrarLoader();
+    updateStatus();
+    setTimeout(()=>{
+        ocultarLoader();
+        Swal.fire('Conexión restaurada','Ya tienes internet','success');
+    },1000);
+});
+
+window.addEventListener('offline', ()=>{
+    mostrarLoader();
+    updateStatus();
+    setTimeout(()=>{
+        ocultarLoader();
+        Swal.fire('Sin conexión','Modo offline activado','warning');
+    },1000);
+});
+
+/* INICIO */
+window.onload = ()=>{
+    mostrarLoader();
+    updateStatus();
+    cargarLista();
+    ocultarLoader();
+    iniciarApp();
+};
+
+/* SERVICE WORKER */
+if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+
+</body>
+</html>
